@@ -1,0 +1,702 @@
+/* ══════════════ LOST VIBES — CORE ENGINE ══════════════ */
+"use strict";
+
+const LS_KEY = "lostVibesState_v1";
+const SES_KEY = "lostVibesAdminSession";
+
+/* ---------- DEFAULT DATA ---------- */
+const DEFAULTS = {
+  settings: {
+    siteName: "LOST VIBES",
+    squadName: "Sri Lanka Question Squad",
+    tagline: "ONE COMMUNITY. ONE VIBE. ONE FAMILY.",
+    about: "LOST VIBES is Sri Lanka's most energetic TikTok question community — the official home of the Sri Lanka Question Squad.\n\nFounded by SUDHEERA, we bring people together through daily question videos, challenges, lives and pure positive energy. Whether you're here to answer, ask, or just vibe — you're one of us now. Welcome to the family.",
+    logo: null, bgImage: null,
+    accent: "#ff1e3c", accent2: "#ff5a76",
+    statMembers: 128, statVideos: 460, statLikes: 52000,
+    password: "admin123"
+  },
+  admin: {
+    name: "SUDHEERA", role: "Founder & Main Administrator",
+    username: "@sudheera.lv", link: "https://www.tiktok.com/@tiktok",
+    bio: "The founder and heartbeat of LOST VIBES. SUDHEERA started the Sri Lanka Question Squad with one phone, one idea and an unstoppable vibe. Every question, every challenge and every new member is guided by his vision — one community, one vibe, one family.",
+    photo: null
+  },
+  members: [
+    {id:1, name:"Nethmi Silva", username:"@nethmi.vibes", role:"Co-Admin", desc:"Question queen of the squad. Runs our daily challenges.", link:"https://www.tiktok.com/@tiktok", photo:null},
+    {id:2, name:"Kavindu Perera", username:"@kavi.quiz", role:"Content Creator", desc:"Creates our viral question videos and edits.", link:"https://www.tiktok.com/@tiktok", photo:null},
+    {id:3, name:"Sithum Fernando", username:"@sithum.sl", role:"Moderator", desc:"Keeps the squad safe, kind and on-vibe.", link:"https://www.tiktok.com/@tiktok", photo:null},
+    {id:4, name:"Dilshan Rathnayake", username:"@dilz.lost", role:"Moderator", desc:"Live session host and hype master.", link:"https://www.tiktok.com/@tiktok", photo:null},
+    {id:5, name:"Sanduni Jayasinghe", username:"@sandu.vibes", role:"Member", desc:"Top answerer — never misses a single question.", link:"https://www.tiktok.com/@tiktok", photo:null},
+    {id:6, name:"Tharindu Gamage", username:"@thari.g", role:"Member", desc:"Meme lord and official squad entertainer.", link:"https://www.tiktok.com/@tiktok", photo:null},
+    {id:7, name:"Isuri Wijeratne", username:"@isuri.lv", role:"Member", desc:"Our newest rising star in the question squad.", link:"https://www.tiktok.com/@tiktok", photo:null},
+    {id:8, name:"Ruwan Bandara", username:"@ruwan.b", role:"Member", desc:"Challenge champion three weeks running.", link:"https://www.tiktok.com/@tiktok", photo:null}
+  ],
+  announcements: [
+    {id:1, title:"1000 Followers Milestone!", text:"The squad just crossed 1000 followers across platforms. Thank you family — bigger things coming!", date:"2026-12-20", pinned:true},
+    {id:2, title:"Weekly Challenge #12", text:"This week's challenge is live on TikTok. Best answer wins a featured shout-out on the page!", date:"2026-12-24", pinned:false},
+    {id:3, title:"New Members Welcome Night", text:"We are hosting a welcome night for all new squad members this Friday on TikTok LIVE. Don't miss it!", date:"2026-12-27", pinned:false}
+  ],
+  rules: [
+    "Respect every member — no hate, no drama, no toxicity.",
+    "Keep it positive. The vibe is fun, kind and supportive.",
+    "No spam or self-promotion without admin approval.",
+    "Follow TikTok community guidelines at all times.",
+    "Answer honestly, vibe loudly, and welcome newcomers."
+  ],
+  gallery: [
+    {id:1, title:"Squad Energy", sub:"Our very first group live", grad:["#ff1e3c","#5a0a16"], icon:"fa-bolt", img:null},
+    {id:2, title:"Question Night", sub:"Weekly challenge highlights", grad:["#7a0e1d","#14060a"], icon:"fa-circle-question", img:null},
+    {id:3, title:"Vibe Check", sub:"Members in action", grad:["#c1122a","#1a0508"], icon:"fa-fire", img:null},
+    {id:4, title:"Family Moments", sub:"Celebrating milestones together", grad:["#8d0f20","#0d0306"], icon:"fa-heart", img:null},
+    {id:5, title:"Behind The Scenes", sub:"How the magic is made", grad:["#e01b3a","#160408"], icon:"fa-video", img:null},
+    {id:6, title:"Future Legends", sub:"The next generation of the squad", grad:["#a11226","#0a0a0e"], icon:"fa-star", img:null}
+  ],
+  links: {
+    tiktok: "https://www.tiktok.com/@tiktok",
+    discord: "https://discord.com",
+    instagram: "https://www.instagram.com",
+    youtube: "https://www.youtube.com",
+    whatsapp: "https://wa.me/"
+  }
+};
+
+/* ---------- STATE ---------- */
+let S = loadState();
+let editingMemberId = null;
+let editingAnnId = null;
+let confirmCallback = null;
+let currentDashTab = "general";
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if(raw){
+      const parsed = JSON.parse(raw);
+      return mergeDeep(structuredClone(DEFAULTS), parsed);
+    }
+  }catch(e){ console.warn("State load failed", e); }
+  return structuredClone(DEFAULTS);
+}
+function saveState(){ localStorage.setItem(LS_KEY, JSON.stringify(S)); }
+function mergeDeep(base, over){
+  for(const k in over){
+    if(over[k] && typeof over[k]==="object" && !Array.isArray(over[k]) && base[k] && typeof base[k]==="object" && !Array.isArray(base[k])){
+      mergeDeep(base[k], over[k]);
+    } else if(over[k]!==undefined){ base[k]=over[k]; }
+  }
+  return base;
+}
+function isLoggedIn(){ return sessionStorage.getItem(SES_KEY)==="1"; }
+function esc(s){ return String(s??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function initials(name){ return String(name||"?").trim().split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase(); }
+function fmtNum(n){ n=Number(n)||0; return n>=1000 ? (n/1000).toFixed(n%1000===0?0:1).replace(/\.0$/,"")+"K" : String(n); }
+function logoHTML(size){
+  const l = S.settings.logo;
+  if(l) return `<img src="${l}" alt="logo">`;
+  return `<i class="fa-solid fa-bolt"></i>`;
+}
+function photoHTML(p, cls){
+  if(p && p.photo) return `<img src="${p.photo}" alt="${esc(p.name)}">`;
+  return initials(p && p.name);
+}
+function applyTheme(){
+  const r = document.documentElement.style;
+  r.setProperty("--accent", S.settings.accent);
+  r.setProperty("--accent2", S.settings.accent2);
+  if(S.settings.bgImage){
+    r.setProperty("--bg", `#050505 url("${S.settings.bgImage}") center/cover fixed no-repeat`);
+  }
+  document.title = `${S.settings.siteName} — ${S.settings.squadName}`;
+}
+
+/* ---------- TOAST ---------- */
+function toast(msg, ok=true){
+  const w = document.getElementById("toastWrap");
+  const t = document.createElement("div");
+  t.className = "toast"+(ok?" ok":"");
+  t.innerHTML = `<i class="fa-solid ${ok?"fa-check":"fa-triangle-exclamation"}"></i> ${esc(msg)}`;
+  w.appendChild(t);
+  setTimeout(()=>{ t.classList.add("hide"); setTimeout(()=>t.remove(),350); }, 2600);
+}
+
+/* ---------- MODALS ---------- */
+function openModal(id){ document.getElementById(id).classList.add("open"); document.body.classList.add("modal-open"); }
+function closeModal(id){ document.getElementById(id).classList.remove("open"); document.body.classList.remove("modal-open"); }
+function confirmAction(title, text, cb){
+  document.getElementById("confirmTitle").textContent = title;
+  document.getElementById("confirmText").textContent = text;
+  confirmCallback = cb;
+  openModal("confirmModal");
+}
+
+/* ---------- RENDERERS ---------- */
+function renderBrand(){
+  document.getElementById("navLogo").innerHTML = logoHTML();
+  document.getElementById("navName").textContent = S.settings.siteName;
+  document.getElementById("heroLogo").innerHTML = logoHTML();
+  document.getElementById("heroTitle").textContent = S.settings.siteName;
+  document.getElementById("heroSub").textContent = S.settings.squadName;
+  document.getElementById("heroTagline").textContent = S.settings.tagline;
+  document.getElementById("footerTag").textContent = `${S.settings.squadName} — ${S.settings.tagline}`;
+}
+function renderStats(){
+  animateNum("statMembers", S.settings.statMembers);
+  animateNum("statVideos", S.settings.statVideos);
+  animateNum("statLikes", S.settings.statLikes);
+}
+function animateNum(id, target){
+  const el = document.getElementById(id);
+  const t = Number(target)||0; let cur = 0;
+  const step = Math.max(1, Math.ceil(t/60));
+  const iv = setInterval(()=>{
+    cur += step;
+    if(cur>=t){ cur=t; clearInterval(iv); }
+    el.textContent = fmtNum(cur);
+  }, 24);
+}
+function renderTicker(){
+  const items = S.announcements.map(a=>`<span><i class="fa-solid fa-bullhorn"></i> ${esc(a.title)}</span>`);
+  const seq = items.length ? items.join("") : `<span><i class="fa-solid fa-bolt"></i> ${esc(S.settings.tagline)}</span>`;
+  document.getElementById("tickerTrack").innerHTML = seq + seq; /* duplicated for seamless loop */
+}
+function renderAbout(){
+  document.getElementById("aboutText").innerHTML =
+    S.settings.about.split(/\n+/).map(p=>`<p>${esc(p)}</p>`).join("");
+}
+function renderAdmin(){
+  const a = S.admin;
+  document.getElementById("adminCard").innerHTML = `
+    <div class="admin-avatar">${a.photo?`<img src="${a.photo}" alt="${esc(a.name)}">`:`<span class="avatar-fallback">${initials(a.name)}</span>`}</div>
+    <div class="admin-info">
+      <div class="founder-badge"><i class="fa-solid fa-crown"></i> FOUNDER • FEATURED ADMIN</div>
+      <h3 class="admin-name">${esc(a.name)}</h3>
+      <div class="admin-role">${esc(a.role)}</div>
+      <div class="admin-handle"><i class="fa-brands fa-tiktok"></i> ${esc(a.username)}</div>
+      <p class="admin-bio">${esc(a.bio)}</p>
+      <div class="admin-actions">
+        <a class="btn btn-primary" href="${esc(a.link)}" target="_blank" rel="noopener"><i class="fa-brands fa-tiktok"></i> FOLLOW ON TIKTOK</a>
+        <a class="btn btn-ghost" href="#members"><i class="fa-solid fa-users"></i> VIEW SQUAD</a>
+      </div>
+    </div>`;
+}
+function renderMembers(){
+  const g = document.getElementById("membersGrid");
+  if(!S.members.length){ g.innerHTML = `<div class="empty-note">MEMBERS COMING SOON — CHECK BACK AFTER THE NEXT ANNOUNCEMENT</div>`; return; }
+  g.innerHTML = S.members.map(m=>`
+    <div class="member-card reveal visible">
+      <div class="member-photo">${photoHTML(m)}</div>
+      <h3 class="member-name">${esc(m.name)}</h3>
+      <div class="member-role">${esc(m.role)}</div>
+      <p class="member-desc">${esc(m.desc)}</p>
+      <div class="member-btns">
+        <button class="card-btn" onclick="openMember(${m.id})"><i class="fa-solid fa-id-card"></i> PROFILE</button>
+        <a class="card-btn tt" href="${esc(m.link)}" target="_blank" rel="noopener"><i class="fa-brands fa-tiktok"></i> TIKTOK</a>
+      </div>
+    </div>`).join("");
+}
+function openMember(id){
+  const m = S.members.find(x=>x.id===id); if(!m) return;
+  document.getElementById("memberModalBody").innerHTML = `
+    <div class="mm-top">
+      <div class="mm-avatar">${photoHTML(m)}</div>
+      <div>
+        <h3 class="mm-name">${esc(m.name)}</h3>
+        <div class="mm-role">${esc(m.role)}</div>
+        <div class="mm-handle"><i class="fa-brands fa-tiktok"></i> ${esc(m.username)}</div>
+      </div>
+    </div>
+    <div class="mm-bio">${esc(m.desc)}</div>
+    <div class="mm-actions">
+      <a class="btn btn-primary" href="${esc(m.link)}" target="_blank" rel="noopener"><i class="fa-brands fa-tiktok"></i> OPEN TIKTOK PROFILE</a>
+      <button class="btn btn-ghost" data-close="memberModal"><i class="fa-solid fa-xmark"></i> CLOSE</button>
+    </div>
+    <div class="back-note"><i class="fa-solid fa-circle-info"></i> Proud member of ${esc(S.settings.siteName)} — ${esc(S.settings.squadName)}. Every member gets their own highlighted profile. Vibe responsibly.</div>`;
+  openModal("memberModal");
+}
+function renderRules(){
+  document.getElementById("rulesList").innerHTML = S.rules.map((r,i)=>
+    `<li><span class="num">0${i+1}</span><span>${esc(r)}</span></li>`).join("");
+}
+function renderGallery(){
+  document.getElementById("galleryGrid").innerHTML = S.gallery.map(g=>`
+    <div class="gallery-item" onclick="window.open('${esc(S.links.tiktok)}','_blank')">
+      ${g.img ? `<img src="${g.img}" alt="${esc(g.title)}">` :
+        `<div class="gallery-grad" style="background:linear-gradient(135deg,${g.grad[0]},${g.grad[1]})"><i class="fa-solid ${g.icon||"fa-bolt"}"></i></div>`}
+      <div class="g-overlay"><h4>${esc(g.title)}</h4><p>${esc(g.sub)}</p></div>
+    </div>`).join("");
+}
+function renderAnnouncements(){
+  const list = [...S.announcements].sort((a,b)=>{
+    if(!!a.pinned!==!!b.pinned) return a.pinned?-1:1;
+    return String(b.date).localeCompare(String(a.date));
+  });
+  document.getElementById("annList").innerHTML = list.length ? list.map(a=>{
+    const d = a.date ? new Date(a.date+"T00:00:00") : null;
+    const day = d && !isNaN(d) ? d.getDate() : "--";
+    const mon = d && !isNaN(d) ? d.toLocaleString("en",{month:"short"}).toUpperCase() : "";
+    return `<div class="ann-item reveal visible">
+      <div class="ann-date"><div class="d">${day}</div><div class="m">${mon}</div></div>
+      <div class="ann-body"><h4>${a.pinned?'<i class="fa-solid fa-thumbtack ann-pin"></i> ':""}${esc(a.title)}</h4><p>${esc(a.text)}</p></div>
+    </div>`;
+  }).join("") : `<div class="empty-note">NO ANNOUNCEMENTS YET</div>`;
+}
+function renderSocial(){
+  const L = S.links;
+  const items = [
+    ["tiktok","TikTok","fa-brands fa-tiktok","s-tiktok", L.tiktok],
+    ["discord","Discord","fa-brands fa-discord","s-discord", L.discord],
+    ["instagram","Instagram","fa-brands fa-instagram","s-insta", L.instagram],
+    ["youtube","YouTube","fa-brands fa-youtube","s-yt", L.youtube],
+    ["whatsapp","WhatsApp","fa-brands fa-whatsapp","s-wa", L.whatsapp]
+  ];
+  document.getElementById("socialGrid").innerHTML = items.map(([k,label,icon,cls,url])=>
+    `<a class="social-btn ${cls}" href="${esc(url||"#")}" target="_blank" rel="noopener" title="${label}"><i class="${icon}"></i><span>${label.toUpperCase()}</span></a>`).join("");
+  document.getElementById("footerLinks").innerHTML = items.map(([k,label,,,url])=>
+    `<a href="${esc(url||"#")}" target="_blank" rel="noopener">${label.toUpperCase()}</a>`).join("");
+}
+function renderAll(){
+  applyTheme(); renderBrand(); renderStats(); renderTicker(); renderAbout();
+  renderAdmin(); renderMembers(); renderRules(); renderGallery();
+  renderAnnouncements(); renderSocial();
+}
+
+/* ══════════════ ADMIN DASHBOARD ══════════════ */
+function readFileAsDataURL(file, cb){
+  const r = new FileReader();
+  r.onload = e=>cb(e.target.result);
+  r.readAsDataURL(file);
+}
+function bindUpload(inputId, target){
+  const inp = document.getElementById(inputId);
+  if(!inp) return;
+  inp.addEventListener("change", e=>{
+    const f = e.target.files[0]; if(!f) return;
+    if(f.size > 2.5*1024*1024){ toast("Image too large (max 2.5MB)", false); return; }
+    readFileAsDataURL(f, url=>{
+      target(url);
+      saveState(); renderAll();
+      renderDash();
+      toast("Image updated");
+    });
+  });
+}
+function bindLive(id, apply){
+  const el = document.getElementById(id);
+  if(el) el.addEventListener("input", ()=>apply(el.value));
+}
+function fieldHTML(id, label, val, type="text", extra=""){
+  return `<div class="field"><label>${label}</label><input type="${type}" id="${id}" value="${esc(val)}" ${extra}></div>`;
+}
+function saveBarHTML(txt="SAVE ALL CHANGES"){
+  return `<div class="dash-savebar"><button class="btn btn-primary full" id="dashSaveBar"><i class="fa-solid fa-floppy-disk"></i> ${txt}</button></div>`;
+}
+function bindSaveBar(){
+  const b = document.getElementById("dashSaveBar");
+  if(b) b.addEventListener("click", ()=>{ saveState(); renderAll(); toast("All changes saved"); });
+}
+
+function renderDash(){
+  const c = document.getElementById("dashContent");
+  document.querySelectorAll(".dash-tab").forEach(t=>t.classList.toggle("active", t.dataset.tab===currentDashTab));
+  const st = S.settings;
+  if(currentDashTab==="general"){
+    c.innerHTML = `
+      <div class="dash-sec-title"><i class="fa-solid fa-sliders"></i> GENERAL & BRANDING</div>
+      ${fieldHTML("gName","Website Name",st.siteName)}
+      ${fieldHTML("gSquad","Community / Squad Name",st.squadName)}
+      ${fieldHTML("gTag","Tagline",st.tagline)}
+      <div class="field"><label>Community Description (About Section)</label><textarea id="gAbout">${esc(st.about)}</textarea></div>
+      <div class="form-title">LOGO & BACKGROUND</div>
+      <div class="field"><label>Community Logo</label>
+        <div class="upload-row">
+          <div class="upload-preview" id="logoPrev">${st.logo?`<img src="${st.logo}">`:`<i class="fa-solid fa-image"></i>`}</div>
+          <label class="file-btn"><i class="fa-solid fa-upload"></i> UPLOAD LOGO<input type="file" id="logoUp" accept="image/*" hidden></label>
+          ${st.logo?`<button class="btn-mini danger" id="logoDel"><i class="fa-solid fa-trash"></i> REMOVE</button>`:""}
+        </div>
+      </div>
+      <div class="field"><label>Website Background Image (optional)</label>
+        <div class="upload-row">
+          <div class="upload-preview" id="bgPrev">${st.bgImage?`<img src="${st.bgImage}">`:`<i class="fa-solid fa-image"></i>`}</div>
+          <label class="file-btn"><i class="fa-solid fa-upload"></i> UPLOAD BACKGROUND<input type="file" id="bgUp" accept="image/*" hidden></label>
+          ${st.bgImage?`<button class="btn-mini danger" id="bgDel"><i class="fa-solid fa-trash"></i> REMOVE</button>`:""}
+        </div>
+      </div>
+      <div class="form-title">THEME COLORS</div>
+      <div class="field-row">
+        <div class="field"><label>Primary Accent</label><div class="color-field"><input type="color" id="gAccent" value="${st.accent}"><span style="font-family:var(--font-head);font-size:12px;color:var(--grey)">${esc(st.accent)}</span></div></div>
+        <div class="field"><label>Secondary Accent</label><div class="color-field"><input type="color" id="gAccent2" value="${st.accent2}"><span style="font-family:var(--font-head);font-size:12px;color:var(--grey)">${esc(st.accent2)}</span></div></div>
+      </div>
+      <div class="form-title">COMMUNITY STATISTICS</div>
+      <div class="stat-edit">
+        ${fieldHTML("gMem","Members",st.statMembers,"number")}
+        ${fieldHTML("gVid","Videos Posted",st.statVideos,"number")}
+        ${fieldHTML("gLikes","Total Likes",st.statLikes,"number")}
+      </div>
+      ${saveBarHTML()}`;
+    bindLive("gName", v=>{st.siteName=v; applyTheme(); renderBrand();});
+    bindLive("gSquad", v=>{st.squadName=v; applyTheme(); renderBrand();});
+    bindLive("gTag", v=>{st.tagline=v; renderBrand(); renderTicker();});
+    bindLive("gAbout", v=>{st.about=v; renderAbout();});
+    bindLive("gAccent", v=>{st.accent=v; applyTheme();});
+    bindLive("gAccent2", v=>{st.accent2=v; applyTheme();});
+    bindLive("gMem", v=>{st.statMembers=+v||0; renderStats();});
+    bindLive("gVid", v=>{st.statVideos=+v||0; renderStats();});
+    bindLive("gLikes", v=>{st.statLikes=+v||0; renderStats();});
+    bindUpload("logoUp", url=>{st.logo=url;});
+    bindUpload("bgUp", url=>{st.bgImage=url;});
+    const ld = document.getElementById("logoDel"); if(ld) ld.onclick = ()=>{st.logo=null; saveState(); renderAll(); renderDash(); toast("Logo removed");};
+    const bd = document.getElementById("bgDel"); if(bd) bd.onclick = ()=>{st.bgImage=null; saveState(); renderAll(); renderDash(); toast("Background removed");};
+    bindSaveBar();
+  }
+  else if(currentDashTab==="members"){
+    c.innerHTML = `
+      <div class="dash-sec-title"><i class="fa-solid fa-users"></i> MANAGE MEMBERS</div>
+      <div class="dash-members">${S.members.map(m=>`
+        <div class="dm-row">
+          <div class="dm-ava">${photoHTML(m)}</div>
+          <div class="dm-info"><b>${esc(m.name)}</b><span>${esc(m.role)} • ${esc(m.username)}</span></div>
+          <div class="dm-actions">
+            <button class="icon-btn" onclick="editMember(${m.id})" title="Edit"><i class="fa-solid fa-pen"></i></button>
+            <button class="icon-btn del" onclick="delMember(${m.id})" title="Delete"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        </div>`).join("") || `<p style="color:var(--grey)">No members yet. Add your first squad member below.</p>`}
+      </div>
+      <div class="form-title" id="memFormTitle">${editingMemberId?"EDIT MEMBER":"ADD NEW MEMBER"} ${editingMemberId?`<button class="btn-mini" onclick="cancelEditMember()"><i class="fa-solid fa-plus"></i> NEW INSTEAD</button>`:""}</div>
+      <div class="field-row">
+        ${fieldHTML("mName","Member Name",editingMemberId?(S.members.find(x=>x.id===editingMemberId)||{}).name:"")}
+        ${fieldHTML("mRole","Role (e.g. Moderator)",editingMemberId?(S.members.find(x=>x.id===editingMemberId)||{}).role:"Member")}
+      </div>
+      <div class="field-row">
+        ${fieldHTML("mUser","TikTok Username",editingMemberId?(S.members.find(x=>x.id===editingMemberId)||{}).username:"")}
+        ${fieldHTML("mLink","TikTok Profile URL",editingMemberId?(S.members.find(x=>x.id===editingMemberId)||{}).link:"https://www.tiktok.com/")}
+      </div>
+      <div class="field"><label>Short Description</label><textarea id="mDesc">${editingMemberId?esc((S.members.find(x=>x.id===editingMemberId)||{}).desc||""):""}</textarea></div>
+      <div class="field"><label>Profile Photo</label>
+        <div class="upload-row">
+          <div class="upload-preview" id="mPhotoPrev">${(editingMemberId&&(S.members.find(x=>x.id===editingMemberId)||{}).photo)?`<img src="${(S.members.find(x=>x.id===editingMemberId)||{}).photo}">`:`<i class="fa-solid fa-user"></i>`}</div>
+          <label class="file-btn"><i class="fa-solid fa-upload"></i> UPLOAD PHOTO<input type="file" id="mPhotoUp" accept="image/*" hidden></label>
+        </div>
+      </div>
+      <button class="btn btn-primary full" id="mSave"><i class="fa-solid ${editingMemberId?"fa-floppy-disk":"fa-user-plus"}"></i> ${editingMemberId?"UPDATE MEMBER":"ADD MEMBER"}</button>`;
+    let tempPhoto = editingMemberId ? (S.members.find(x=>x.id===editingMemberId)||{}).photo || null : null;
+    bindUpload("mPhotoUp", url=>{ tempPhoto = url; document.getElementById("mPhotoPrev").innerHTML = `<img src="${url}">`; });
+    document.getElementById("mSave").onclick = ()=>{
+      const name = document.getElementById("mName").value.trim();
+      if(!name){ toast("Member name is required", false); return; }
+      const data = {
+        name, role: document.getElementById("mRole").value.trim()||"Member",
+        username: document.getElementById("mUser").value.trim()||"@member",
+        link: document.getElementById("mLink").value.trim()||"#",
+        desc: document.getElementById("mDesc").value.trim()||"Proud member of the squad.",
+        photo: tempPhoto
+      };
+      if(editingMemberId){
+        Object.assign(S.members.find(x=>x.id===editingMemberId), data);
+        toast("Member updated");
+      } else {
+        S.members.push({id: Date.now(), ...data});
+        toast("Member added to the squad");
+      }
+      editingMemberId = null; saveState(); renderAll(); renderDash();
+    };
+  }
+  else if(currentDashTab==="admin"){
+    const a = S.admin;
+    c.innerHTML = `
+      <div class="dash-sec-title"><i class="fa-solid fa-user-shield"></i> ADMIN PROFILE — ${esc(a.name)}</div>
+      <div class="field-row">
+        ${fieldHTML("aName","Admin Name",a.name)}
+        ${fieldHTML("aRole","Role",a.role)}
+      </div>
+      <div class="field-row">
+        ${fieldHTML("aUser","TikTok Username",a.username)}
+        ${fieldHTML("aLink","TikTok Profile URL",a.link)}
+      </div>
+      <div class="field"><label>Admin Introduction / Bio</label><textarea id="aBio">${esc(a.bio)}</textarea></div>
+      <div class="field"><label>Admin Profile Picture</label>
+        <div class="upload-row">
+          <div class="upload-preview" id="aPhotoPrev">${a.photo?`<img src="${a.photo}">`:`<i class="fa-solid fa-user-shield"></i>`}</div>
+          <label class="file-btn"><i class="fa-solid fa-upload"></i> UPLOAD PHOTO<input type="file" id="aPhotoUp" accept="image/*" hidden></label>
+        </div>
+      </div>
+      ${saveBarHTML("SAVE ADMIN PROFILE")}`;
+    bindLive("aName", v=>{a.name=v; renderAdmin();});
+    bindLive("aRole", v=>{a.role=v; renderAdmin();});
+    bindLive("aUser", v=>{a.username=v; renderAdmin();});
+    bindLive("aLink", v=>{a.link=v; renderAdmin();});
+    bindLive("aBio", v=>{a.bio=v; renderAdmin();});
+    bindUpload("aPhotoUp", url=>{a.photo=url;});
+    bindSaveBar();
+  }
+  else if(currentDashTab==="announce"){
+    c.innerHTML = `
+      <div class="dash-sec-title"><i class="fa-solid fa-bullhorn"></i> ANNOUNCEMENTS</div>
+      <div class="dash-members">${S.announcements.map(a=>`
+        <div class="dm-row">
+          <div class="dm-info"><b>${a.pinned?'<i class="fa-solid fa-thumbtack" style="color:var(--accent)"></i> ':""}${esc(a.title)}</b><span>${esc(a.date||"")} — ${esc(a.text.slice(0,60))}${a.text.length>60?"…":""}</span></div>
+          <div class="dm-actions">
+            <button class="icon-btn" onclick="editAnn(${a.id})" title="Edit"><i class="fa-solid fa-pen"></i></button>
+            <button class="icon-btn del" onclick="delAnn(${a.id})" title="Delete"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        </div>`).join("") || `<p style="color:var(--grey)">No announcements yet.</p>`}
+      </div>
+      <div class="form-title" id="annFormTitle">${editingAnnId?"EDIT ANNOUNCEMENT":"ADD ANNOUNCEMENT"} ${editingAnnId?`<button class="btn-mini" onclick="cancelEditAnn()"><i class="fa-solid fa-plus"></i> NEW INSTEAD</button>`:""}</div>
+      ${fieldHTML("anTitle","Title",editingAnnId?(S.announcements.find(x=>x.id===editingAnnId)||{}).title:"")}
+      <div class="field-row">
+        ${fieldHTML("anDate","Date",editingAnnId?(S.announcements.find(x=>x.id===editingAnnId)||{}).date:"","date")}
+        <div class="field"><label>Pin to top?</label>
+          <select id="anPin"><option value="0">No</option><option value="1" ${editingAnnId&&(S.announcements.find(x=>x.id===editingAnnId)||{}).pinned?"selected":""}>Yes — Pin it</option></select>
+        </div>
+      </div>
+      <div class="field"><label>Message</label><textarea id="anText">${editingAnnId?esc((S.announcements.find(x=>x.id===editingAnnId)||{}).text||""):""}</textarea></div>
+      <button class="btn btn-primary full" id="anSave"><i class="fa-solid fa-bullhorn"></i> ${editingAnnId?"UPDATE":"PUBLISH"} ANNOUNCEMENT</button>`;
+    document.getElementById("anSave").onclick = ()=>{
+      const title = document.getElementById("anTitle").value.trim();
+      if(!title){ toast("Title is required", false); return; }
+      const data = { title, text: document.getElementById("anText").value.trim()||"—", date: document.getElementById("anDate").value||"", pinned: document.getElementById("anPin").value==="1" };
+      if(editingAnnId){ Object.assign(S.announcements.find(x=>x.id===editingAnnId), data); toast("Announcement updated"); }
+      else { S.announcements.push({id: Date.now(), ...data}); toast("Announcement published"); }
+      editingAnnId = null; saveState(); renderAll(); renderDash();
+    };
+  }
+  else if(currentDashTab==="links"){
+    const L = S.links;
+    c.innerHTML = `
+      <div class="dash-sec-title"><i class="fa-solid fa-link"></i> SOCIAL MEDIA LINKS</div>
+      ${fieldHTML("lTikTok","TikTok URL",L.tiktok)}
+      ${fieldHTML("lDiscord","Discord URL",L.discord)}
+      ${fieldHTML("lInsta","Instagram URL",L.instagram)}
+      ${fieldHTML("lYT","YouTube URL",L.youtube)}
+      ${fieldHTML("lWA","WhatsApp URL",L.whatsapp)}
+      ${saveBarHTML("SAVE LINKS")}`;
+    bindLive("lTikTok", v=>{L.tiktok=v; renderSocial();});
+    bindLive("lDiscord", v=>{L.discord=v; renderSocial();});
+    bindLive("lInsta", v=>{L.instagram=v; renderSocial();});
+    bindLive("lYT", v=>{L.youtube=v; renderSocial();});
+    bindLive("lWA", v=>{L.whatsapp=v; renderSocial();});
+    bindSaveBar();
+  }
+  else if(currentDashTab==="rules"){
+    c.innerHTML = `
+      <div class="dash-sec-title"><i class="fa-solid fa-scroll"></i> COMMUNITY RULES</div>
+      ${S.rules.map((r,i)=>`
+        <div class="dm-row">
+          <div class="dm-info"><b>RULE ${i+1}</b><span>${esc(r)}</span></div>
+          <div class="dm-actions">
+            <button class="icon-btn" onclick="editRule(${i})" title="Edit"><i class="fa-solid fa-pen"></i></button>
+            <button class="icon-btn del" onclick="delRule(${i})" title="Delete"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        </div>`).join("")}
+      <div class="form-title">ADD NEW RULE</div>
+      ${fieldHTML("rNew","New Rule Text","")}
+      <button class="btn btn-primary full" id="rAdd"><i class="fa-solid fa-plus"></i> ADD RULE</button>
+      <div class="dash-note"><b>Note:</b> The official TikTok community guidelines always apply in addition to these house rules.</div>`;
+    document.getElementById("rAdd").onclick = ()=>{
+      const v = document.getElementById("rNew").value.trim();
+      if(!v){ toast("Rule text is required", false); return; }
+      S.rules.push(v); saveState(); renderAll(); renderDash(); toast("Rule added");
+    };
+    bindSaveBar();
+  }
+  else if(currentDashTab==="gallery"){
+    c.innerHTML = `
+      <div class="dash-sec-title"><i class="fa-solid fa-images"></i> GALLERY ITEMS</div>
+      <div class="dash-members">${S.gallery.map(g=>`
+        <div class="dm-row">
+          <div class="dm-ava">${g.img?`<img src="${g.img}">`:`<i class="fa-solid ${g.icon||"fa-bolt"}"></i>`}</div>
+          <div class="dm-info"><b>${esc(g.title)}</b><span>${esc(g.sub)}</span></div>
+          <div class="dm-actions">
+            <button class="icon-btn" onclick="editGal(${g.id})" title="Edit"><i class="fa-solid fa-pen"></i></button>
+            <button class="icon-btn del" onclick="delGal(${g.id})" title="Delete"><i class="fa-solid fa-trash"></i></button>
+          </div>
+        </div>`).join("")}
+      </div>
+      <div class="form-title" id="galFormTitle">${window._editingGal?"EDIT GALLERY ITEM":"ADD GALLERY ITEM"}</div>
+      <div class="field-row">
+        ${fieldHTML("gTitle","Title",window._editingGal?(S.gallery.find(x=>x.id===window._editingGal)||{}).title:"")}
+        ${fieldHTML("gSub","Subtitle",window._editingGal?(S.gallery.find(x=>x.id===window._editingGal)||{}).sub:"")}
+      </div>
+      <div class="field"><label>Photo (optional — gradient used if empty)</label>
+        <div class="upload-row">
+          <div class="upload-preview" id="gPhotoPrev">${(window._editingGal&&(S.gallery.find(x=>x.id===window._editingGal)||{}).img)?`<img src="${(S.gallery.find(x=>x.id===window._editingGal)||{}).img}">`:`<i class="fa-solid fa-image"></i>`}</div>
+          <label class="file-btn"><i class="fa-solid fa-upload"></i> UPLOAD PHOTO<input type="file" id="gPhotoUp" accept="image/*" hidden></label>
+        </div>
+      </div>
+      <button class="btn btn-primary full" id="gSave"><i class="fa-solid fa-images"></i> ${window._editingGal?"UPDATE":"ADD"} GALLERY ITEM</button>`;
+    let tempImg = window._editingGal ? (S.gallery.find(x=>x.id===window._editingGal)||{}).img || null : null;
+    bindUpload("gPhotoUp", url=>{ tempImg=url; document.getElementById("gPhotoPrev").innerHTML=`<img src="${url}">`; });
+    document.getElementById("gSave").onclick = ()=>{
+      const title = document.getElementById("gTitle").value.trim();
+      if(!title){ toast("Title is required", false); return; }
+      const data = { title, sub: document.getElementById("gSub").value.trim(), img: tempImg };
+      if(window._editingGal){
+        const g = S.gallery.find(x=>x.id===window._editingGal);
+        if(g && !data.img) data.grad = g.grad; data.icon = g.icon;
+        Object.assign(g, data); toast("Gallery item updated");
+      } else {
+        const hues = [["#ff1e3c","#5a0a16"],["#7a0e1d","#14060a"],["#c1122a","#1a0508"],["#8d0f20","#0d0306"]];
+        S.gallery.push({id: Date.now(), ...data, grad: hues[Math.floor(Math.random()*hues.length)], icon: "fa-bolt"});
+        toast("Gallery item added");
+      }
+      window._editingGal = null; saveState(); renderAll(); renderDash();
+    };
+  }
+  else if(currentDashTab==="security"){
+    c.innerHTML = `
+      <div class="dash-sec-title"><i class="fa-solid fa-lock"></i> SECURITY</div>
+      ${fieldHTML("sCur","Current Password",st.password,"text")}
+      ${fieldHTML("sNew","New Password","")}
+      ${fieldHTML("sNew2","Repeat New Password","")}
+      <button class="btn btn-primary full" id="sSave"><i class="fa-solid fa-key"></i> CHANGE PASSWORD</button>
+      <div class="form-title">ABOUT THIS DASHBOARD</div>
+      <div class="dash-note">
+        This website runs <b>100% in your browser</b>. All data (members, logo, texts, links) is saved in <b>localStorage</b> on this device only — changes apply instantly when you save.<br><br>
+        <b>Important:</b> To make this a real multi-user website where members join online and admins log in from any device, you need <b>backend + database integration</b> (e.g. Firebase, Supabase, or a Node.js server with MySQL/PostgreSQL). This front-end is ready to connect to one.
+      </div>`;
+    document.getElementById("sSave").onclick = ()=>{
+      const cur = document.getElementById("sCur").value;
+      const n1 = document.getElementById("sNew").value;
+      const n2 = document.getElementById("sNew2").value;
+      if(cur !== st.password){ toast("Current password is wrong", false); return; }
+      if(n1.length < 4){ toast("New password too short (min 4 chars)", false); return; }
+      if(n1 !== n2){ toast("New passwords do not match", false); return; }
+      st.password = n1; saveState(); toast("Password changed"); renderDash();
+    };
+  }
+}
+
+/* ---------- DASH ACTIONS ---------- */
+function editMember(id){ editingMemberId = id; renderDash(); }
+function cancelEditMember(){ editingMemberId = null; renderDash(); }
+function delMember(id){
+  const m = S.members.find(x=>x.id===id);
+  confirmAction("Remove Member?", `Remove ${m?m.name:"this member"} from the squad? This cannot be undone.`, ()=>{
+    S.members = S.members.filter(x=>x.id!==id);
+    if(editingMemberId===id) editingMemberId=null;
+    saveState(); renderAll(); renderDash(); toast("Member removed");
+  });
+}
+function editAnn(id){ editingAnnId = id; renderDash(); }
+function cancelEditAnn(){ editingAnnId = null; renderDash(); }
+function delAnn(id){
+  confirmAction("Delete Announcement?", "This announcement will be permanently deleted.", ()=>{
+    S.announcements = S.announcements.filter(x=>x.id!==id);
+    if(editingAnnId===id) editingAnnId=null;
+    saveState(); renderAll(); renderDash(); toast("Announcement deleted");
+  });
+}
+function editRule(i){
+  const v = prompt("Edit rule:", S.rules[i]);
+  if(v!==null && v.trim()){ S.rules[i]=v.trim(); saveState(); renderAll(); renderDash(); toast("Rule updated"); }
+}
+function delRule(i){
+  confirmAction("Delete Rule?", "Rule "+(i+1)+" will be removed.", ()=>{
+    S.rules.splice(i,1); saveState(); renderAll(); renderDash(); toast("Rule deleted");
+  });
+}
+function editGal(id){ window._editingGal = id; renderDash(); }
+function delGal(id){
+  confirmAction("Delete Gallery Item?", "This gallery item will be removed.", ()=>{
+    S.gallery = S.gallery.filter(x=>x.id!==id);
+    if(window._editingGal===id) window._editingGal=null;
+    saveState(); renderAll(); renderDash(); toast("Gallery item deleted");
+  });
+}
+
+/* ---------- INIT ---------- */
+document.addEventListener("DOMContentLoaded", ()=>{
+  renderAll();
+  document.getElementById("year").textContent = new Date().getFullYear();
+
+  /* loader */
+  setTimeout(()=>document.getElementById("loader").classList.add("hidden"), 1400);
+
+  /* nav scroll + burger */
+  const nav = document.getElementById("nav");
+  const burger = document.getElementById("burger");
+  const navLinks = document.getElementById("navLinks");
+  window.addEventListener("scroll", ()=>{
+    nav.classList.toggle("scrolled", scrollY>40);
+    document.getElementById("backTop").classList.toggle("show", scrollY>600);
+    /* active link highlight */
+    let cur = "home";
+    document.querySelectorAll("section[id]").forEach(s=>{ if(scrollY >= s.offsetTop-160) cur = s.id; });
+    document.querySelectorAll(".nav-links a[href^='#']").forEach(a=>a.classList.toggle("active", a.getAttribute("href")==="#"+cur));
+  });
+  burger.addEventListener("click", ()=>{ navLinks.classList.toggle("open"); burger.classList.toggle("open"); });
+  navLinks.querySelectorAll("a").forEach(a=>a.addEventListener("click", ()=>{ navLinks.classList.remove("open"); burger.classList.remove("open"); }));
+
+  /* back to top */
+  document.getElementById("backTop").addEventListener("click", ()=>scrollTo({top:0,behavior:"smooth"}));
+
+  /* modal close buttons + backdrop click */
+  document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click", e=>{ closeModal(b.dataset.close); }));
+  document.querySelectorAll(".modal").forEach(m=>m.addEventListener("click", e=>{ if(e.target===m) closeModal(m.id); }));
+  document.addEventListener("keydown", e=>{ if(e.key==="Escape") document.querySelectorAll(".modal.open").forEach(m=>closeModal(m.id)); });
+
+  /* confirm */
+  document.getElementById("confirmYes").addEventListener("click", ()=>{
+    closeModal("confirmModal");
+    if(confirmCallback){ confirmCallback(); confirmCallback=null; }
+  });
+
+  /* dashboard entry */
+  document.getElementById("dashLink").addEventListener("click", e=>{
+    e.preventDefault();
+    if(isLoggedIn()){ openModal("dashModal"); renderDash(); }
+    else { document.getElementById("loginPass").value=""; document.getElementById("loginError")?.remove(); openModal("loginModal"); setTimeout(()=>document.getElementById("loginPass").focus(),100); }
+  });
+
+  /* login */
+  const doLogin = ()=>{
+    const p = document.getElementById("loginPass").value;
+    if(p === S.settings.password){
+      sessionStorage.setItem(SES_KEY,"1");
+      closeModal("loginModal");
+      document.getElementById("loginError")?.remove();
+      openModal("dashModal"); renderDash();
+      toast("Welcome back, Admin");
+    } else {
+      let err = document.getElementById("loginError");
+      if(!err){
+        err = document.createElement("div");
+        err.id = "loginError"; err.className = "login-error";
+        err.textContent = "WRONG PASSWORD — TRY AGAIN";
+        document.getElementById("loginBtn").before(err);
+      }
+      err.classList.remove("show"); void err.offsetWidth; err.classList.add("show");
+    }
+  };
+  document.getElementById("loginBtn").addEventListener("click", doLogin);
+  document.getElementById("loginPass").addEventListener("keydown", e=>{ if(e.key==="Enter") doLogin(); });
+
+  /* dashboard tabs */
+  document.getElementById("dashSide").addEventListener("click", e=>{
+    const t = e.target.closest(".dash-tab"); if(!t) return;
+    currentDashTab = t.dataset.tab; renderDash();
+  });
+  document.getElementById("saveAllBtn").addEventListener("click", ()=>{ saveState(); renderAll(); toast("All changes saved"); });
+  document.getElementById("logoutBtn").addEventListener("click", ()=>{
+    sessionStorage.removeItem(SES_KEY); closeModal("dashModal"); toast("Logged out");
+  });
+  document.getElementById("resetBtn").addEventListener("click", ()=>{
+    confirmAction("Reset Everything?", "All customizations, members and announcements will be restored to the original demo content.", ()=>{
+      localStorage.removeItem(LS_KEY);
+      S = structuredClone(DEFAULTS);
+      editingMemberId = editingAnnId = window._editingGal = null;
+      renderAll(); renderDash(); toast("Website reset to defaults");
+    });
+  });
+
+  /* reveal on scroll */
+  const io = new IntersectionObserver(es=>es.forEach(en=>{ if(en.isIntersecting){ en.target.classList.add("visible"); io.unobserve(en.target);} }), {threshold:.12});
+  document.querySelectorAll(".reveal").forEach(el=>io.observe(el));
+});
+
+/* expose for inline onclick */
+window.openMember = openMember;
+window.editMember = editMember; window.cancelEditMember = cancelEditMember; window.delMember = delMember;
+window.editAnn = editAnn; window.cancelEditAnn = cancelEditAnn; window.delAnn = delAnn;
+window.editRule = editRule; window.delRule = delRule;
+window.editGal = editGal; window.delGal = delGal;
